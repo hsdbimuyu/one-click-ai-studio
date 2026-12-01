@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>一键影像工坊 V4.0</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--ink:#182230;--muted:#667085;--line:#e4e8ef;--blue:#285bd4;--soft:#edf3ff;--green:#16845b;--red:#c0392b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:#17243a;color:#fff;padding:20px 16px 18px}header h1{font-size:22px;margin:0 0 5px}header p{font-size:13px;color:#d5deed;margin:0}
+main{max-width:980px;margin:auto;padding:14px 12px 48px}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+button,.btn{border:0;border-radius:10px;padding:11px 14px;background:var(--blue);color:white;font-size:14px;font-weight:650;cursor:pointer}
+button.secondary{background:#e9eef7;color:#24334a}button.danger{background:#fff0ee;color:var(--red)}button.small{padding:8px 10px;font-size:13px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px;margin:12px 0;box-shadow:0 2px 8px #14213b08}
+h2{font-size:17px;margin:0 0 12px}h3{font-size:15px;margin:0 0 9px}
+label{display:block;font-size:13px;color:#475467;font-weight:650;margin:9px 0 5px}
+input,textarea,select{width:100%;padding:11px;border:1px solid #d5dce7;border-radius:9px;background:#fff;color:var(--ink);font:15px inherit}
+textarea{min-height:76px;resize:vertical;line-height:1.5}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.muted{color:var(--muted);font-size:13px;line-height:1.5}.pill{display:inline-block;padding:4px 8px;background:var(--soft);color:#244eae;border-radius:99px;font-size:12px}
+.tabs{display:flex;gap:7px;overflow:auto;padding:2px 0 8px}.tabs button{white-space:nowrap}
+.tabs button.active{background:#17243a}
+.carditem{border:1px solid var(--line);border-radius:11px;padding:12px;margin:9px 0;background:#fff}
+.carditem.active{border:2px solid var(--blue);padding:11px}
+.progress{height:8px;background:#e9edf4;border-radius:20px;overflow:hidden;margin:8px 0}.progress span{display:block;height:100%;background:var(--green);width:0}
+.checkrow{display:flex;align-items:center;gap:8px;margin:10px 0}.checkrow input{width:auto}
+.hidden{display:none!important}.notice{background:#fff8e8;border:1px solid #f4dfad;padding:11px;border-radius:10px;font-size:13px;line-height:1.55}
+footer{text-align:center;color:#8a94a6;font-size:12px;padding:18px}
+@media(max-width:600px){.grid{grid-template-columns:1fr}header{padding-top:17px}button{min-height:42px}}
+</style></head>
+<body>
+<header><h1>一键影像工坊 <span style="font-size:13px;color:#b9c9e7">V4.0</span></h1><p>连续剧集 · 场景管理 · 镜头制作 · 双语字幕 · 本机保存</p></header>
+<main>
+<div class="toolbar">
+<button onclick="newProject()">＋ 新建作品</button><button class="secondary" onclick="saveProject()">保存到本机</button><button class="secondary" onclick="exportJSON()">导出备份</button><button class="secondary" onclick="document.getElementById('importFile').click()">导入备份</button><input id="importFile" type="file" accept=".json,application/json" class="hidden" onchange="importJSON(event)">
+</div>
+<section class="panel">
+<div class="row"><h2>作品资料</h2><span class="pill">本机工作区</span></div>
+<div class="grid">
+<div><label>作品名称</label><input id="projectTitle" placeholder="例如：死者发来的语音"></div>
+<div><label>作品类型</label><select id="projectType"><option>真人悬疑剧</option><option>剧情短片</option><option>音乐 MV</option><option>短视频</option><option>其他</option></select></div>
+<div><label>整体画面风格</label><select id="visualStyle"><option>电影级写实、自然光影</option><option>都市犯罪电影质感</option><option>温暖明亮、生活化</option><option>儿童音乐 MV、鲜艳活泼</option><option>自定义</option></select></div>
+<div><label>对白语言</label><select id="dialogueLang"><option>中文对白</option><option>英文对白</option><option>中英双语对白</option><option>无对白</option></select></div>
+</div>
+<label>故事梗概 / 创作说明</label><textarea id="synopsis" placeholder="写下整部作品的核心故事、人物关系和结局方向"></textarea>
+</section>
+<section class="panel">
+<div class="row"><h2>剧集管理</h2><button class="small" onclick="addEpisode()">＋ 添加一集</button></div>
+<div id="episodeTabs" class="tabs"></div>
+<div id="episodeEditor"></div>
+</section>
+<section class="panel">
+<div class="row"><h2>人物资料库</h2><button class="small" onclick="addCharacter()">＋ 添加人物</button></div>
+<p class="muted">人物资料可在不同剧集、场景和镜头中重复使用，帮助保持角色外观与服装描述一致。</p>
+<div id="characters"></div>
+</section>
+<section class="panel">
+<div class="row"><h2>整部作品制作进度</h2><span id="progressText" class="pill">0%</span></div>
+<div class="progress"><span id="progressBar"></span></div><div id="progressChecklist"></div>
+</section>
+<section class="panel">
+<h2>导出与制作说明</h2>
+<div class="toolbar"><button onclick="exportProduction()">导出整部作品制作包（TXT）</button><button class="secondary" onclick="exportSRT()">导出当前集双语字幕（SRT）</button></div>
+<div class="notice">重要说明：V4.0 是免费的剧本与制作管理工作台，可保存项目、整理场景镜头、生成提示词和字幕草稿。它本身不连接视频生成模型，不能直接生成 MP4。视频画面仍需在你选择的外部工具中生成。所有项目保存在当前 iPad 浏览器中，建议定期导出 JSON 备份。</div>
+</section>
+<footer>ONE CLICK AI STUDIO · V4.0 · 免费本机版</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let data={title:"",type:"真人悬疑剧",style:"电影级写实、自然光影",lang:"中文对白",synopsis:"",episodes:[],characters:[],active:0};
+const uid=()=>Math.random().toString(36).slice(2,9);
+function blankShot(n){return {id:uid(),name:"镜头"+n,duration:"5",description:"",camera:"中景，稳定镜头",action:"",dialogue:"",subtitleEn:"",characters:[],status:false};}
+function blankScene(n){return {id:uid(),name:"场景"+n,location:"",time:"",description:"",shots:[blankShot(1),blankShot(2)]};}
+function blankEpisode(n){return {id:uid(),name:"第"+n+"集",target:"12分钟",summary:"",scenes:[blankScene(1)]};}
+function syncTop(){data.title=$("projectTitle").value;data.type=$("projectType").value;data.style=$("visualStyle").value;data.lang=$("dialogueLang").value;data.synopsis=$("synopsis").value;}
+function loadTop(){ $("projectTitle").value=data.title||"";$("projectType").value=data.type||"真人悬疑剧";$("visualStyle").value=data.style||"电影级写实、自然光影";$("dialogueLang").value=data.lang||"中文对白";$("synopsis").value=data.synopsis||"";}
+["projectTitle","projectType","visualStyle","dialogueLang","synopsis"].forEach(id=>$(id).addEventListener("input",()=>{syncTop();}));
+function newProject(){if(!confirm("新建作品？请先导出当前作品备份，以免丢失。"))return;data={title:"",type:"真人悬疑剧",style:"电影级写实、自然光影",lang:"中文对白",synopsis:"",episodes:[blankEpisode(1)],characters:[],active:0};loadTop();render();}
+function addEpisode(){data.episodes.push(blankEpisode(data.episodes.length+1));data.active=data.episodes.length-1;render();}
+function addCharacter(){data.characters.push({id:uid(),name:"新人物",role:"",look:"",wardrobe:"",voice:""});renderChars();}
+function updateEpisode(key,val){let e=data.episodes[data.active];e[key]=val;}
+function render(){if(!data.episodes.length)data.episodes.push(blankEpisode(1));data.active=Math.max(0,Math.min(data.active,data.episodes.length-1));renderEpisodes();renderChars();renderProgress();}
+function renderEpisodes(){
+$("episodeTabs").innerHTML=data.episodes.map((e,i)=>`<button class="${i===data.active?'active':'secondary'}" onclick="data.active=${i};renderEpisodes()">${esc(e.name||'未命名集')}</button>`).join("");
+let e=data.episodes[data.active];
+$("episodeEditor").innerHTML=`
+<div class="grid"><div><label>集数名称</label><input value="${esc(e.name)}" oninput="updateEpisode('name',this.value);renderEpisodesTabsOnly()"></div><div><label>目标时长</label><select onchange="updateEpisode('target',this.value)">${["3分钟","5分钟","8分钟","12分钟","15分钟","20分钟"].map(x=>`<option ${e.target===x?'selected':''}>${x}</option>`).join("")}</select></div></div>
+<label>本集剧情摘要</label><textarea oninput="updateEpisode('summary',this.value)" placeholder="本集发生什么？结尾如何推进下一集？">${esc(e.summary)}</textarea>
+<div class="row" style="margin-top:14px"><h3>场景列表</h3><button class="small" onclick="addScene()">＋ 添加场景</button></div>
+<div id="scenes">${e.scenes.map((s,i)=>sceneHTML(s,i)).join("")}</div>
+<button class="danger small" onclick="deleteEpisode()">删除当前集</button>`;
+}
+function renderEpisodesTabsOnly(){ $("episodeTabs").innerHTML=data.episodes.map((e,i)=>`<button class="${i===data.active?'active':'secondary'}" onclick="data.active=${i};renderEpisodes()">${esc(e.name||'未命名集')}</button>`).join("");}
+function sceneHTML(s,i){return `<div class="carditem"><div class="row"><strong>${esc(s.name)}</strong><div><button class="small secondary" onclick="moveScene(${i},-1)">↑</button> <button class="small secondary" onclick="moveScene(${i},1)">↓</button> <button class="small danger" onclick="deleteScene(${i})">删除</button></div></div>
+<div class="grid"><div><label>场景名称</label><input value="${esc(s.name)}" oninput="setScene(${i},'name',this.value)"></div><div><label>地点 / 时间</label><input value="${esc(s.location)}" placeholder="地点、昼夜、天气" oninput="setScene(${i},'location',this.value)"></div></div>
+<label>场景氛围与连续性说明</label><textarea oninput="setScene(${i},'description',this.value)" placeholder="布景、光线、人物站位、与上一场的衔接">${esc(s.description)}</textarea>
+<div class="row"><h3>镜头（${s.shots.length}）</h3><button class="small" onclick="addShot(${i})">＋ 添加镜头</button></div>
+${s.shots.map((sh,j)=>shotHTML(sh,i,j)).join("")}
+</div>`}
+function shotHTML(sh,si,ji){return `<div class="carditem" style="background:#f8faff"><div class="row"><strong>${esc(sh.name)}</strong><label class="checkrow"><input type="checkbox" ${sh.status?'checked':''} onchange="setShot(${si},${ji},'status',this.checked)">素材已完成</label></div>
+<div class="grid"><div><label>镜头名称</label><input value="${esc(sh.name)}" oninput="setShot(${si},${ji},'name',this.value)"></div><div><label>时长（秒）</label><input type="number" min="1" value="${esc(sh.duration)}" oninput="setShot(${si},${ji},'duration',this.value)"></div></div>
+<label>出镜人物</label><select multiple size="2" onchange="setShot(${si},${ji},'characters',[...this.selectedOptions].map(o=>o.value))">${data.characters.map(c=>`<option value="${c.id}" ${sh.characters.includes(c.id)?'selected':''}>${esc(c.name)}</option>`).join("")}</select>
+<label>画面内容 / 动作</label><textarea oninput="setShot(${si},${ji},'action',this.value)" placeholder="人物在画面中做什么？">${esc(sh.action)}</textarea>
+<div class="grid"><div><label>景别 / 运镜</label><input value="${esc(sh.camera)}" oninput="setShot(${si},${ji},'camera',this.value)"></div><div><label>中文对白</label><input value="${esc(sh.dialogue)}" oninput="setShot(${si},${ji},'dialogue',this.value)"></div></div>
+<label>英文字幕</label><input value="${esc(sh.subtitleEn)}" oninput="setShot(${si},${ji},'subtitleEn',this.value)">
+<div class="toolbar"><button class="small" onclick="copyPrompt(${si},${ji})">复制本镜头 AI 提示词</button><button class="small secondary" onclick="deleteShot(${si},${ji})">删除镜头</button></div></div>`}
+function setScene(i,k,v){data.episodes[data.active].scenes[i][k]=v}
+function setShot(si,ji,k,v){data.episodes[data.active].scenes[si].shots[ji][k]=v}
+function addScene(){let a=data.episodes[data.active].scenes;a.push(blankScene(a.length+1));renderEpisodes();}
+function addShot(si){let a=data.episodes[data.active].scenes[si].shots;a.push(blankShot(a.length+1));renderEpisodes();}
+function deleteEpisode(){if(data.episodes.length<2){alert("至少保留一集。");return}if(confirm("删除当前集？")){data.episodes.splice(data.active,1);data.active=0;render();}}
+function deleteScene(i){if(confirm("删除这个场景及其镜头？")){data.episodes[data.active].scenes.splice(i,1);renderEpisodes();}}
+function deleteShot(si,ji){if(confirm("删除这个镜头？")){data.episodes[data.active].scenes[si].shots.splice(ji,1);renderEpisodes();}}
+function moveScene(i,d){let a=data.episodes[data.active].scenes,j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];renderEpisodes();}
+function renderChars(){$("characters").innerHTML=data.characters.length?data.characters.map((c,i)=>`<div class="carditem"><div class="row"><strong>人物 ${i+1}</strong><button class="small danger" onclick="removeChar(${i})">删除</button></div><div class="grid"><div><label>姓名</label><input value="${esc(c.name)}" oninput="setChar(${i},'name',this.value)"></div><div><label>身份 / 角色定位</label><input value="${esc(c.role)}" oninput="setChar(${i},'role',this.value)"></div></div><label>外貌特征（保持固定）</label><textarea oninput="setChar(${i},'look',this.value)">${esc(c.look)}</textarea><label>固定服装 / 道具</label><input value="${esc(c.wardrobe)}" oninput="setChar(${i},'wardrobe',this.value)"><label>声音 / 表演参考</label><input value="${esc(c.voice)}" oninput="setChar(${i},'voice',this.value)"></div>`).join(""):'<p class="muted">还没有人物。点击“添加人物”建立角色资料卡。</p>'}
+function setChar(i,k,v){data.characters[i][k]=v}
+function removeChar(i){data.characters.splice(i,1);renderChars();renderEpisodes();}
+function promptFor(sh,scene,ep){let chars=data.characters.filter(c=>sh.characters.includes(c.id)).map(c=>`${c.name}：${c.role}；外貌：${c.look}；服装道具：${c.wardrobe}；声音表演：${c.voice}`).join("\n");return `请生成一段${sh.duration}秒的真人影视风格视频。\n作品：${data.title}\n集数：${ep.name}；场景：${scene.name}\n场景地点与氛围：${scene.location}；${scene.description}\n整体风格：${data.style}。画面写实，人物自然，电影级光影。\n镜头：${sh.name}；景别与运镜：${sh.camera}\n画面动作：${sh.action}\n人物固定设定：\n${chars||"按剧情自然安排人物，保持同一角色外貌与服装连续。"}\n对白语言：${data.lang}；对白：${sh.dialogue}\n请避免角色外貌、服装、发型和场景细节在镜头中无故变化。输出横向16:9构图，除非另有要求。`}
+async function copyPrompt(si,ji){let s=data.episodes[data.active].scenes[si],sh=s.shots[ji];let t=promptFor(sh,s,data.episodes[data.active]);try{await navigator.clipboard.writeText(t);alert("提示词已复制。")}catch(e){prompt("请手动复制以下提示词：",t)}}
+function renderProgress(){let total=0,done=0;data.episodes.forEach(e=>e.scenes.forEach(s=>s.shots.forEach(sh=>{total++;if(sh.status)done++})));let pct=total?Math.round(done/total*100):0;$("progressText").textContent=pct+"% 镜头素材完成";$("progressBar").style.width=pct+"%";$("progressChecklist").innerHTML=`<div class="muted">已完成 ${done} / ${total} 个镜头素材标记。每个镜头可在上方勾选“素材已完成”。</div>`}
+function saveProject(){syncTop();localStorage.setItem("ocai_v4_project",JSON.stringify(data));alert("已保存到当前浏览器。请定期导出 JSON 备份。")}
+function exportJSON(){syncTop();download((data.title||"影像项目")+"_V4备份.json",JSON.stringify(data,null,2),"application/json")}
+function importJSON(ev){let f=ev.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!d.episodes||!Array.isArray(d.episodes))throw 0;data=d;loadTop();render();alert("项目导入成功。")}catch(e){alert("文件格式不正确，无法导入。")}};r.readAsText(f);ev.target.value=""}
+function exportProduction(){syncTop();let out=`作品：${data.title}\n类型：${data.type}\n整体风格：${data.style}\n对白：${data.lang}\n故事梗概：\n${data.synopsis}\n\n人物资料\n`;data.characters.forEach(c=>out+=`\n${c.name}（${c.role}）\n外貌：${c.look}\n服装道具：${c.wardrobe}\n声音表演：${c.voice}\n`);data.episodes.forEach(e=>{out+=`\n\n========== ${e.name}（目标${e.target}） ==========\n剧情摘要：${e.summary}\n`;e.scenes.forEach(s=>{out+=`\n--- ${s.name} | ${s.location} ---\n${s.description}\n`;s.shots.forEach(sh=>{out+=`\n[${sh.name} / ${sh.duration}秒]\n运镜：${sh.camera}\n人物：${data.characters.filter(c=>sh.characters.includes(c.id)).map(c=>c.name).join("、")}\n动作：${sh.action}\n对白：${sh.dialogue}\n英文字幕：${sh.subtitleEn}\n素材完成：${sh.status?"是":"否"}\n`;})})});download((data.title||"影像项目")+"_整部制作包.txt",out)}
+function exportSRT(){let e=data.episodes[data.active],items=[];e.scenes.forEach(s=>s.shots.forEach(sh=>{if(sh.dialogue||sh.subtitleEn)items.push(sh)}));let t=0,out="";items.forEach((sh,i)=>{let d=Math.max(1,parseInt(sh.duration)||5),fmt=x=>{let ms=x%1000;x=Math.floor(x/1000);let sec=x%60;x=Math.floor(x/60);let min=x%60;let hr=Math.floor(x/60);return `${String(hr).padStart(2,"0")}:${String(min).padStart(2,"0")}:${String(sec).padStart(2,"0")},${String(ms).padStart(3,"0")}`};out+=`${i+1}\n${fmt(t*1000)} --> ${fmt((t+d)*1000)}\n${sh.dialogue||""}\n${sh.subtitleEn||""}\n\n`;t+=d});download((e.name||"当前集")+"_中英字幕草稿.srt",out,"text/plain;charset=utf-8")}
+function download(name,content,type="text/plain;charset=utf-8"){let a=document.createElement("a"),url=URL.createObjectURL(new Blob(["\ufeff",content],{type}));a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+(function init(){let saved=localStorage.getItem("ocai_v4_project");if(saved){try{data=JSON.parse(saved)}catch(e){}}if(!data.episodes.length)data.episodes=[blankEpisode(1)];loadTop();render()})();
+</script></body></html>
