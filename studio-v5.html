@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一键影像工坊 V5.0</title>
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#182230;--muted:#667085;--line:#d9e0e8;--blue:#2457d6;--blue2:#eaf0ff;--green:#16794b;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:#172b4d;color:#fff;padding:22px 16px}header h1{font-size:24px;margin:0 0 4px}header p{margin:0;color:#d7e2f3;font-size:14px}
+main{max-width:980px;margin:18px auto;padding:0 12px 36px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 2px 8px #1822300a}
+h2{font-size:19px;margin:0 0 12px}h3{font-size:16px;margin:16px 0 8px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:block;font-weight:600;font-size:14px;margin:9px 0 5px}input,textarea,select{width:100%;border:1px solid #c8d0dc;border-radius:9px;padding:11px;font:inherit;background:#fff;color:var(--ink)}textarea{min-height:100px;resize:vertical}button{border:0;border-radius:9px;background:var(--blue);color:white;padding:11px 15px;font:600 14px inherit;cursor:pointer;margin:5px 6px 5px 0}button.secondary{background:var(--blue2);color:#2348a5}button.gray{background:#e9edf3;color:#344054}button.danger{background:#fff0ef;color:var(--red);border:1px solid #ffd0cc}.muted{color:var(--muted);font-size:13px}.status{padding:9px 11px;border-radius:8px;background:#edf8f1;color:var(--green);margin-top:8px;display:none}
+.episode{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}.episode-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.episode-head strong{font-size:15px}.actions{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
+pre{white-space:pre-wrap;word-break:break-word;background:#f7f8fa;border:1px solid var(--line);border-radius:9px;padding:12px;min-height:60px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
+@media(max-width:650px){.grid{grid-template-columns:1fr}header h1{font-size:21px}.card{padding:13px}}
+</style>
+</head>
+<body>
+<header><h1>一键影像工坊 V5.0</h1><p>影视项目资料整理 · AI 创作指令 · 剧本分集保存 · 本地备份</p></header>
+<main>
+<section class="card">
+<h2>一、作品资料</h2>
+<div class="grid">
+<div><label for="project">作品名称</label><input id="project" placeholder="例如：死者发来的语音"></div>
+<div><label for="genre">作品类型</label><input id="genre" placeholder="刑侦悬疑 / 都市 / 科幻"></div>
+<div><label for="episodes">计划集数</label><input id="episodes" type="number" min="1" value="6"></div>
+<div><label for="duration">每集时长（分钟）</label><input id="duration" type="number" min="1" value="12"></div>
+</div>
+<label for="synopsis">故事梗概</label><textarea id="synopsis" placeholder="填写故事背景、主要人物、核心悬念和故事走向"></textarea>
+<label for="requirements">整体创作要求</label><textarea id="requirements" placeholder="例如：真人电影级写实风格；中文对白；中英文字幕；人物形象连续统一"></textarea>
+<div class="actions">
+<button id="makePrompt">生成 ChatGPT 创作指令</button>
+<button class="secondary" id="saveProject">保存项目资料</button>
+<button class="gray" id="exportJson">导出 JSON 备份</button>
+<button class="gray" id="exportTxt">导出 TXT 资料</button>
+<button class="secondary" id="importJsonBtn">导入 JSON 备份</button>
+<input id="importJson" type="file" accept=".json,application/json" hidden>
+</div>
+<div id="projectStatus" class="status"></div>
+</section>
+
+<section class="card">
+<h2>二、生成的 AI 创作指令</h2>
+<p class="muted">点击上方按钮后，复制下面的指令到 ChatGPT 对话中使用。本网页本身不直接连接 AI 视频生成平台。</p>
+<pre id="promptOutput">创作指令将在这里显示。</pre>
+<button class="secondary" id="copyPrompt">复制创作指令</button>
+</section>
+
+<section class="card">
+<h2>三、剧本分集管理</h2>
+<p class="muted">每集可以分别保存剧本内容。建议每完成一集就导出一次 JSON 备份。</p>
+<div class="actions">
+<button id="addEpisode">添加一集</button>
+<button class="secondary" id="saveAll">保存全部剧本</button>
+</div>
+<div id="episodeList"></div>
+<div id="scriptStatus" class="status"></div>
+</section>
+<footer>一键影像工坊 V5.0 · 数据保存在当前浏览器中；请定期导出备份。</footer>
+</main>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const fields=['project','genre','episodes','duration','synopsis','requirements'];
+let episodeData=[];
+function projectData(){const d={};fields.forEach(k=>d[k]=$(k).value);return d}
+function setProject(d){fields.forEach(k=>{if(d&&d[k]!==undefined)$(k).value=d[k]})}
+function showStatus(id,msg){const el=$(id);el.textContent=msg;el.style.display='block';setTimeout(()=>el.style.display='none',2600)}
+function safeName(s){return (s||'影像工坊项目').replace(/[\\/:*?"<>|]/g,'_')}
+function renderEpisodes(){
+ const list=$('episodeList');list.innerHTML='';
+ if(!episodeData.length)episodeData.push({title:'第1集',summary:'',script:''});
+ episodeData.forEach((ep,i)=>{
+  const box=document.createElement('div');box.className='episode';
+  const head=document.createElement('div');head.className='episode-head';
+  const title=document.createElement('strong');title.textContent=ep.title||('第'+(i+1)+'集');
+  const del=document.createElement('button');del.className='danger';del.textContent='删除本集';
+  del.addEventListener('click',()=>{if(confirm('确定删除这一集吗？')){episodeData.splice(i,1);renderEpisodes()}});
+  head.append(title,del);box.append(head);
+  const tl=document.createElement('label');tl.textContent='分集标题';
+  const ti=document.createElement('input');ti.value=ep.title||('第'+(i+1)+'集');ti.addEventListener('input',()=>ep.title=ti.value);
+  const sl=document.createElement('label');sl.textContent='本集摘要';
+  const su=document.createElement('textarea');su.value=ep.summary||'';su.placeholder='填写本集剧情摘要';su.addEventListener('input',()=>ep.summary=su.value);
+  const pl=document.createElement('label');pl.textContent='完整拍摄剧本 / 对白';
+  const sc=document.createElement('textarea');sc.style.minHeight='220px';sc.value=ep.script||'';sc.placeholder='把 ChatGPT 写好的本集剧本粘贴到这里';sc.addEventListener('input',()=>ep.script=sc.value);
+  box.append(tl,ti,sl,su,pl,sc);list.append(box);
+ });
+}
+function allData(){return {version:'5.0',project:projectData(),episodes:episodeData,updatedAt:new Date().toISOString()}}
+function download(name,content,type){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+$('makePrompt').addEventListener('click',()=>{
+ const p=projectData();
+ const prompt=`请作为专业影视编剧与导演，依据以下资料协助创作。\\n\\n作品名称：${p.project}\\n类型：${p.genre}\\n计划集数：${p.episodes}\\n每集时长：${p.duration}分钟\\n\\n故事梗概：\\n${p.synopsis}\\n\\n整体创作要求：\\n${p.requirements}\\n\\n请先理解项目设定，保持人物、时间线、地点和剧情逻辑连续一致。按每集目标时长创作可拍摄的完整剧本，包含场景标题、时间地点、人物动作、镜头建议和自然对白。不要擅自改变已确认的故事设定；资料不足时先提出必要问题。`;
+ $('promptOutput').textContent=prompt;
+});
+$('copyPrompt').addEventListener('click',async()=>{const t=$('promptOutput').textContent;try{await navigator.clipboard.writeText(t);showStatus('projectStatus','创作指令已复制。')}catch(e){showStatus('projectStatus','请长按创作指令文字，使用系统菜单复制。')}});
+$('addEpisode').addEventListener('click',()=>{episodeData.push({title:'第'+(episodeData.length+1)+'集',summary:'',script:''});renderEpisodes()});
+$('saveProject').addEventListener('click',()=>{localStorage.setItem('studioV5',JSON.stringify(allData()));showStatus('projectStatus','项目资料和剧本已保存在当前浏览器。')});
+$('saveAll').addEventListener('click',()=>{localStorage.setItem('studioV5',JSON.stringify(allData()));showStatus('scriptStatus','全部剧本已保存在当前浏览器。')});
+$('exportJson').addEventListener('click',()=>download(safeName($('project').value)+'_V5备份.json',JSON.stringify(allData(),null,2),'application/json'));
+$('exportTxt').addEventListener('click',()=>{const d=allData();let t=`作品名称：${d.project.project}\\n类型：${d.project.genre}\\n计划集数：${d.project.episodes}\\n每集时长：${d.project.duration}分钟\\n\\n故事梗概：\\n${d.project.synopsis}\\n\\n创作要求：\\n${d.project.requirements}\\n`;d.episodes.forEach((e,i)=>t+=`\\n\\n========== ${e.title||'第'+(i+1)+'集'} ==========\\n摘要：\\n${e.summary}\\n\\n剧本：\\n${e.script}\\n`);download(safeName(d.project.project)+'_剧本资料.txt',t,'text/plain;charset=utf-8')});
+$('importJsonBtn').addEventListener('click',()=>$('importJson').click());
+$('importJson').addEventListener('change',async ev=>{const f=ev.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());setProject(d.project||d);episodeData=Array.isArray(d.episodes)?d.episodes:[];renderEpisodes();localStorage.setItem('studioV5',JSON.stringify(allData()));showStatus('projectStatus','备份导入成功。')}catch(e){showStatus('projectStatus','导入失败：请确认选择的是本工坊导出的 JSON 文件。')}ev.target.value=''});
+try{const saved=JSON.parse(localStorage.getItem('studioV5')||'null');if(saved){setProject(saved.project);episodeData=Array.isArray(saved.episodes)?saved.episodes:[]}}catch(e){}
+renderEpisodes();
+})();
+</script>
+</body></html>
